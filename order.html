@@ -409,6 +409,7 @@ async function loadOrderOptions() {
     .eq('supplier_id', supplierInfo.id)
     .order('sort_order', { ascending: true });
 
+  if (error) console.error('loadOrderOptions: failed to load custom order options (e.g. required pickup-time question may be silently skipped)', error);
   orderOptions = error ? [] : (data || []);
 }
 

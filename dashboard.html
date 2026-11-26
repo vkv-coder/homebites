@@ -93,10 +93,11 @@ function showTab(tab) {
 
 async function loadItemsForOrders(orderIds) {
   if (orderIds.length === 0) return {};
-  const { data: items } = await supabaseClient
+  const { data: items, error } = await supabaseClient
     .from('hb_order_items')
     .select('order_id, item_name, qty')
     .in('order_id', orderIds);
+  if (error) console.error('loadItemsForOrders: failed to load order items, orders will show as empty', error);
 
   const byOrder = {};
   (items || []).forEach((i) => {

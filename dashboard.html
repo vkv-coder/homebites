@@ -92,22 +92,23 @@ function showTab(tab) {
 // ---------- Item details (shared by Pending + Confirmed) ----------
 
 async function loadItemsForOrders(orderIds) {
-  if (orderIds.length === 0) return {};
+  if (orderIds.length === 0) return { byOrder: {}, failed: false };
   const { data: items, error } = await supabaseClient
     .from('hb_order_items')
     .select('order_id, item_name, qty')
     .in('order_id', orderIds);
-  if (error) console.error('loadItemsForOrders: failed to load order items, orders will show as empty', error);
+  if (error) console.error('loadItemsForOrders: failed to load order items', error);
 
   const byOrder = {};
   (items || []).forEach((i) => {
     if (!byOrder[i.order_id]) byOrder[i.order_id] = [];
     byOrder[i.order_id].push(i);
   });
-  return byOrder;
+  return { byOrder, failed: !!error };
 }
 
-function itemsSummary(items) {
+function itemsSummary(items, failed) {
+  if (failed) return '⚠️ Could not load items — refresh to retry';
   return (items || []).map((i) => i.item_name + ' x' + i.qty).join(', ');
 }
 
@@ -137,14 +138,14 @@ async function loadPending() {
     return;
   }
 
-  const itemsByOrder = await loadItemsForOrders(orders.map((o) => o.id));
+  const { byOrder: itemsByOrder, failed: itemsFailed } = await loadItemsForOrders(orders.map((o) => o.id));
 
   wrap.innerHTML = orders.map((o) => `
     <div class="dense-row">
       <div class="dr-left">
         <span class="dr-name">${escapeHtml(o.customer_name)}</span>
         <span class="dr-amount">₹${o.total_amount}</span>
-        <span class="dr-sub">${escapeHtml(itemsSummary(itemsByOrder[o.id]))}</span>
+        <span class="dr-sub">${escapeHtml(itemsSummary(itemsByOrder[o.id], itemsFailed))}</span>
         <span class="dr-sub">${escapeHtml(o.customer_address)}</span>
         ${o.custom_answers ? '<span class="dr-sub">' + escapeHtml(customAnswersSummary(o.custom_answers)) + '</span>' : ''}
       </div>
@@ -216,7 +217,7 @@ async function loadConfirmed() {
     return;
   }
 
-  const itemsByOrder = await loadItemsForOrders(orders.map((o) => o.id));
+  const { byOrder: itemsByOrder, failed: itemsFailed } = await loadItemsForOrders(orders.map((o) => o.id));
 
   wrap.innerHTML = orders.map((o) => `
     <div class="order-detail-card">
@@ -225,7 +226,7 @@ async function loadConfirmed() {
         <span class="odc-total">₹${o.total_amount}</span>
       </div>
       <p class="odc-address">
-        <strong>${escapeHtml(itemsSummary(itemsByOrder[o.id]))}</strong><br>
+        <strong>${escapeHtml(itemsSummary(itemsByOrder[o.id], itemsFailed))}</strong><br>
         ${escapeHtml(o.customer_address)}<br>
         ${escapeHtml(o.customer_phone)}
         ${o.customer_map_link ? ' &middot; <a href="' + escapeHtml(o.customer_map_link) + '" target="_blank" rel="noopener">Map</a>' : ''}

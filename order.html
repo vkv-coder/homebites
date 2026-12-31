@@ -172,6 +172,7 @@ const supplierSlug = params.get('supplier');
 let supplierInfo = null;
 let menuItems = [];
 let orderOptions = [];
+let orderOptionsLoadFailed = false;
 const cart = {}; // menu_item_id -> {id, name, price, unit, qty}
 let pollTimer = null;
 let customerDraft = { phone: '', name: '', address: '', map_link: '' };
@@ -409,7 +410,8 @@ async function loadOrderOptions() {
     .eq('supplier_id', supplierInfo.id)
     .order('sort_order', { ascending: true });
 
-  if (error) console.error('loadOrderOptions: failed to load custom order options (e.g. required pickup-time question may be silently skipped)', error);
+  if (error) console.error('loadOrderOptions: failed to load custom order options', error);
+  orderOptionsLoadFailed = !!error;
   orderOptions = error ? [] : (data || []);
 }
 
@@ -543,6 +545,11 @@ document.getElementById('placeOrderBtn').addEventListener('click', () => {
 
   if (items.length === 0) {
     showMsg(msgEl, 'Please add at least one item.', 'error');
+    return;
+  }
+
+  if (orderOptionsLoadFailed) {
+    showMsg(msgEl, 'Could not load checkout questions - please check your connection and try again.', 'error');
     return;
   }
 
